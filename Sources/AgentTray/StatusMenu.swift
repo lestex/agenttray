@@ -224,9 +224,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         header.isEnabled = false
         submenu.addItem(header)
         for (index, provider) in Providers.all.enumerated() {
-            let item = toggle(provider.title, isOn: model.isEnabled(provider), action: #selector(toggleProvider(_:)))
+            let missing = !provider.isInstalled && !model.isEnabled(provider)
+            let item = toggle(missing ? "\(provider.title) — not found" : provider.title,
+                              isOn: model.isEnabled(provider), action: #selector(toggleProvider(_:)))
             item.tag = index
-            item.isEnabled = !provider.isRequired   // Claude is always on
+            item.isEnabled = !provider.isRequired && !missing   // Claude is always on
             submenu.addItem(item)
         }
         submenu.addItem(.separator())

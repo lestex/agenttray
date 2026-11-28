@@ -25,10 +25,11 @@ struct ProviderState: Equatable {
 final class UsageModel: ObservableObject {
     /// The ids of the optional agents the user switched on. Required agents
     /// are always shown, so they are not stored.
-    /// Before this setting existed Codex was always shown, so an install that
-    /// has never stored a choice keeps it rather than losing a tab on upgrade.
+    /// Until a choice is stored, every agent found on this machine is on — so an
+    /// install that always showed Codex keeps it, and one without it never sees it.
     @Published private var enabledIDs: Set<String> =
-        Set(UserDefaults.standard.stringArray(forKey: enabledProvidersKey) ?? ["codex"]) {
+        Set(UserDefaults.standard.stringArray(forKey: enabledProvidersKey)
+            ?? Providers.all.filter { !$0.isRequired && $0.isInstalled }.map(\.id)) {
         didSet { UserDefaults.standard.set(enabledIDs.sorted(), forKey: enabledProvidersKey) }
     }
 
