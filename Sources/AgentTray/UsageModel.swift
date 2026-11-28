@@ -4,6 +4,7 @@ import ServiceManagement
 
 private let showsPercentageKey = "menuBarLongForm"   // old name, kept so the setting survives
 private let selectedProviderKey = "selectedProvider"
+private let enabledProvidersKey = "enabledProviders"
 
 /// What the app knows about one agent right now.
 struct ProviderState: Equatable {
@@ -22,7 +23,40 @@ struct ProviderState: Equatable {
 
 @MainActor
 final class UsageModel: ObservableObject {
-    let providers: [any UsageProvider] = Providers.all
+    /// The ids of the optional agents the user switched on. Required agents
+    /// are always shown, so they are not stored.
+    /// Until a choice is stored, every agent found on this machine is on — so an
+    /// install that always showed Codex keeps it, and one without it never sees it.
+    @Published private var enabledIDs: Set<String> =
+        Set(UserDefaults.standard.stringArray(forKey: enabledProvidersKey)
+            ?? Providers.all.filter { !$0.isRequired && $0.isInstalled }.map(\.id)) {
+        didSet { UserDefaults.standard.set(enabledIDs.sorted(), forKey: enabledProvidersKey) }
+    }
+
+    /// The agents with a tab, in tab order.
+    var providers: [any UsageProvider] {
+        Providers.all.filter { $0.isRequired || enabledIDs.contains($0.id) }
+    }
+
+    func isEnabled(_ provider: any UsageProvider) -> Bool {
+        provider.isRequired || enabledIDs.contains(provider.id)
+    }
+
+    func setEnabled(_ enabled: Bool, for provider: any UsageProvider) {
+        guard !provider.isRequired else { return }
+        if enabled {
+            enabledIDs.insert(provider.id)
+        } else {
+            enabledIDs.remove(provider.id)
+        }
+        if !providers.contains(where: { $0.id == selectedID }) {
+            selectedID = providers.first?.id ?? ""
+        }
+        if enabled {
+            refresh(provider)
+            readHistory()
+        }
+    }
 
     @Published private var states: [String: ProviderState] = [:]
 
