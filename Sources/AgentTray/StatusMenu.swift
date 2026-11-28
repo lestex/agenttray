@@ -39,14 +39,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
     }
 
-    /// How many items sit above the agent's own rows: just the tabs. The plan
-    /// and the separator below it belong to the selected agent.
-    private let headerItems = 1
+    /// How many items sit above the agent's own rows: just the tabs, and only
+    /// when there is more than one agent to pick from. The plan and the
+    /// separator below it belong to the selected agent.
+    private var headerItems: Int { model.providers.count > 1 ? 1 : 0 }
 
     /// Rebuilt on every open: the countdowns move, and a menu is short-lived.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.addItem(tabs())
+        if headerItems > 0 { menu.addItem(tabs()) }
         appendBody(to: menu)
     }
 
@@ -140,9 +141,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             : nil
         menu.addItem(caption(model.lastUpdatedText, detail: reason))
 
-        menu.addItem(toggle("Show percentage", isOn: model.showsPercentage,
-                            action: #selector(toggleShowsPercentage)))
-        menu.addItem(toggle("Open at login", isOn: model.launchAtLogin, action: #selector(toggleLaunchAtLogin)))
+        menu.addItem(settings())
 
         menu.addItem(divider())
         menu.addItem(caption("AgentTray \(AppInfo.version)"))
@@ -217,6 +216,29 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         return item
     }
 
+    private func settings() -> NSMenuItem {
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+
+        let header = NSMenuItem(title: "AI providers", action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        submenu.addItem(header)
+        for (index, provider) in Providers.all.enumerated() {
+            let item = toggle(provider.title, isOn: model.isEnabled(provider), action: #selector(toggleProvider(_:)))
+            item.tag = index
+            item.isEnabled = !provider.isRequired   // Claude is always on
+            submenu.addItem(item)
+        }
+        submenu.addItem(.separator())
+        submenu.addItem(toggle("Show percentage", isOn: model.showsPercentage,
+                               action: #selector(toggleShowsPercentage)))
+        submenu.addItem(toggle("Open at login", isOn: model.launchAtLogin, action: #selector(toggleLaunchAtLogin)))
+
+        let item = NSMenuItem(title: "Settings", action: nil, keyEquivalent: "")
+        item.submenu = submenu
+        return item
+    }
+
     private func toggle(_ title: String, isOn: Bool, action: Selector) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
         item.target = self
@@ -226,6 +248,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     // MARK: - Actions
 
+    @objc private func toggleProvider(_ sender: NSMenuItem) {
+        guard sender.tag >= 0, sender.tag < Providers.all.count else { return }
+        let provider = Providers.all[sender.tag]
+        model.setEnabled(!model.isEnabled(provider), for: provider)
+    }
     @objc private func toggleShowsPercentage() { model.showsPercentage.toggle() }
     @objc private func toggleLaunchAtLogin() { model.setLaunchAtLogin(!model.launchAtLogin) }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
