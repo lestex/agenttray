@@ -142,6 +142,13 @@ final class UsageModel: ObservableObject {
         readHistory()
     }
 
+    /// The Refresh item: fetches now, skipping the freshness window and any
+    /// backoff, since someone asking has usually just fixed what was wrong.
+    func refreshNow() {
+        for provider in providers { refresh(provider, force: true) }
+        readHistory()
+    }
+
     /// Re-reads every agent's session logs off the main thread. Cheap — only
     /// logs touched in the last week are opened — so it also runs each time
     /// the menu opens, to keep "Today" current between polls.
@@ -162,12 +169,14 @@ final class UsageModel: ObservableObject {
         }
     }
 
-    private func refresh(_ provider: any UsageProvider) {
+    private func refresh(_ provider: any UsageProvider, force: Bool = false) {
         let id = provider.id
         guard tasks[id] == nil else { return }
         let state = states[id] ?? ProviderState()
-        if let retryAt = state.retryAt, retryAt > Date() { return }
-        if let at = state.lastUpdated, Date().timeIntervalSince(at) < freshFor { return }
+        if !force {
+            if let retryAt = state.retryAt, retryAt > Date() { return }
+            if let at = state.lastUpdated, Date().timeIntervalSince(at) < freshFor { return }
+        }
 
         states[id, default: ProviderState()].isLoading = true
         tasks[id] = Task { [weak self] in
