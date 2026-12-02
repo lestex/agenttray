@@ -23,6 +23,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let history: TokenHistory?
         let error: String?
         let updated: String
+        let loading: Bool
     }
 
     init(model: UsageModel) {
@@ -79,7 +80,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     private var content: Content {
         Content(id: model.selectedID, limits: model.limits, extra: model.extra, plan: model.plan,
-                history: model.history, error: model.errorMessage, updated: model.lastUpdatedText)
+                history: model.history, error: model.errorMessage, updated: model.lastUpdatedText,
+                loading: model.isLoading)
     }
 
     /// A small-caps label above a group of rows.
@@ -141,6 +143,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             : nil
         menu.addItem(caption(model.lastUpdatedText, detail: reason))
 
+        let refresh = NSMenuItem(title: model.isLoading ? "Refreshing…" : "Refresh",
+                                 action: #selector(refresh), keyEquivalent: "r")
+        refresh.target = self
+        refresh.isEnabled = !model.isLoading
+        menu.addItem(refresh)
         menu.addItem(settings())
 
         menu.addItem(divider())
@@ -255,6 +262,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let provider = Providers.all[sender.tag]
         model.setEnabled(!model.isEnabled(provider), for: provider)
     }
+    @objc private func refresh() { model.refreshNow() }
     @objc private func toggleShowsPercentage() { model.showsPercentage.toggle() }
     @objc private func toggleLaunchAtLogin() { model.setLaunchAtLogin(!model.launchAtLogin) }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
