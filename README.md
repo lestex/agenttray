@@ -163,10 +163,10 @@ service `Claude Code-credentials`, with `~/.claude/.credentials.json` as a
 fallback) and calls `GET https://api.anthropic.com/api/oauth/usage` — the same
 endpoint `/usage` in Claude Code uses.
 
-The first launch shows a Keychain prompt; choose **Always Allow**. Releases are
-signed with a fixed self-signed certificate, so the choice survives upgrades.
-A local build is ad-hoc signed unless you set `CODESIGN_IDENTITY`, and an
-ad-hoc signature changes with every build, so it prompts again each time.
+The app asks `/usr/bin/security` for the item, as `atcli` does. Claude Code
+writes it through that tool, so no prompt appears, and nothing depends on the
+app's signature — upgrades and local builds read it the same way. If macOS
+does ask, choose **Always Allow**.
 
 If the token has expired, the menu says so; run `claude` once in a terminal
 to refresh it and the app will pick up the new token on its next poll.
