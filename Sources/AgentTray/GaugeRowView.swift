@@ -36,8 +36,9 @@ final class MenuTextView: NSView {
 final class CaptionView: NSView {
     private let text: NSAttributedString
 
-    /// Where the native items' text starts, so a caption lines up with them.
-    private static let inset = MenuMetrics.leftInset + 15
+    /// The same left edge as the section labels and rows, which sit where the
+    /// native items' text starts.
+    private static let inset = MenuMetrics.leftInset
     private static let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
 
     init(_ string: String) {
