@@ -79,16 +79,24 @@ enum Credentials {
         return nil
     }
 
+    /// Read through `/usr/bin/security`, the way the CLI report does. A Keychain
+    /// item lists the apps trusted to read it, and Claude Code's own writes go
+    /// through that tool, so it is already on the list. Asking for the item
+    /// from this app instead put AgentTray on the list, and a new release was
+    /// not recognised against it, so every upgrade asked for the password again.
     private static func keychainBlob() -> Data? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess else { return nil }
-        return out as? Data
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        task.arguments = ["find-generic-password", "-s", keychainService, "-w"]
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        task.standardError = FileHandle.nullDevice
+        do { try task.run() } catch { return nil }
+        let out = pipe.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        guard task.terminationStatus == 0 else { return nil }
+        let text = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : Data(text.utf8)
     }
 
     /// The Claude login sits under `claudeAiOauth`. The same blob also holds an
